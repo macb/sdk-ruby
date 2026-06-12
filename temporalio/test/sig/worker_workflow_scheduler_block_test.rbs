@@ -1,0 +1,8 @@
+class WorkerWorkflowSchedulerBlockTest < Test
+  class SchedulerBlockWorkflow < Temporalio::Workflow::Definition
+    def execute: (Integer count) -> Array[Object?]
+    def self.poke: () -> Temporalio::Workflow::Definition::Signal
+  end
+
+  def with_held_mutex: [T] () { (Proc release_mutex) -> T } -> T
+end
