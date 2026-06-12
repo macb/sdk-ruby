@@ -1,0 +1,4 @@
+# Core methods missing from the RBS core signatures
+class Fiber
+  def self.blocking: [T] () { (Fiber) -> T } -> T
+end

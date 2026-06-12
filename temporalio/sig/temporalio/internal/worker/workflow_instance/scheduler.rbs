@@ -3,6 +3,8 @@ module Temporalio
     module Worker
       class WorkflowInstance
         class Scheduler
+          DURABLE_BLOCKER_IVAR: Symbol
+
           def initialize: (WorkflowInstance instance) -> void
 
           def context: -> Context
@@ -19,6 +21,12 @@ module Temporalio
             singleton(Exception) exception_class,
             *Object? exception_args
           ) { -> T } -> T
+
+          def _illegal_call_tracing_disabled: [T] { -> T } -> T
+
+          private
+
+          def check_native_block_interrupt: -> void
         end
       end
     end

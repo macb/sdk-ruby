@@ -623,6 +623,11 @@ module Temporalio
             @underlying = Unsafe.illegal_call_tracing_disabled do
               target_class.new(*args, **kwargs, &block) # steep:ignore
             end
+            # Mark the underlying object as a known-workflow-safe durable blocker so the workflow fiber scheduler
+            # durably parks fibers blocking on it instead of natively blocking the thread (which it does for
+            # foreign/cross-thread blockers). Same value as Internal::Worker::WorkflowInstance::Scheduler's
+            # DURABLE_BLOCKER_IVAR, used literally here to avoid a load-order dependency on worker internals.
+            @underlying.instance_variable_set(:@__temporalio_workflow_durable_blocker, true)
           end
 
           # @!visibility private

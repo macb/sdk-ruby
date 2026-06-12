@@ -131,4 +131,35 @@ class WorkerWorkflowSchedulerBlockTest < Test
       .replay_workflow(history, raise_on_replay_failure: false)
       .replay_failure
   end
+
+  # A foreign blocker that stays contended past the deadlock detection timeout must surface as a visible,
+  # retryable workflow task failure (not a completed task with partial commands), and the workflow must recover
+  # once the blocker is released.
+  def test_foreign_mutex_held_past_deadlock_timeout_fails_task_then_recovers
+    history = with_held_mutex do |release_mutex|
+      execute_workflow(
+        SchedulerBlockWorkflow, 3,
+        activities: [SchedulerBlockActivity]
+      ) do |handle|
+        # Wait until the first workflow fiber is about to hit the contended mutex, then keep the mutex held until
+        # deadlock detection fails the workflow task
+        Timeout.timeout(10) { SchedulerBlockWorkflow::REACHED_MUTEX.pop }
+        assert_eventually_task_fail(handle:, message_contains: 'Potential deadlock detected')
+
+        # No partial command set may have been flushed by the failed tasks
+        refute handle.fetch_history_events.any?(&:activity_task_scheduled_event_attributes)
+
+        # After release, a workflow task retry must complete the workflow normally
+        release_mutex.call
+        assert_equal %w[act-0 act-1 act-2], Timeout.timeout(30) { handle.result }
+        handle.fetch_history
+      end
+    end
+
+    # History must replay without nondeterminism
+    assert_nil Temporalio::Worker::WorkflowReplayer
+      .new(workflows: [SchedulerBlockWorkflow])
+      .replay_workflow(history, raise_on_replay_failure: false)
+      .replay_failure
+  end
 end
